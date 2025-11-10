@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Image Editor</title>
+    <!-- Memuat Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Menggunakan font Inter */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Sembunyikan elemen yang belum siap */
+        [v-cloak] {
+            display: none;
+        }
+
+        /* Animasi spinner untuk loading */
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 4px solid #ffffff;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Kustomisasi input file */
+        input[type="file"] {
+            display: none;
+        }
+
+        .custom-file-upload {
+            border: 2px dashed #60a5fa; /* border biru putus-putus */
+            display: inline-block;
+            padding: 1rem 1.5rem;
+            cursor: pointer;
+            border-radius: 0.5rem;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .custom-file-upload:hover {
+            background-color: #1e3a8a; /* sedikit lebih gelap saat hover */
+            border-color: #3b82f6;
+        }
+    </style>
+    <!-- Memuat font Inter dari Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex items-center justify-center p-4">
+
+    <div class="w-full max-w-5xl mx-auto p-6 bg-gray-800 rounded-2xl shadow-2xl" v-cloak id="app-container">
+        
+        <header class="text-center mb-6">
+            <h1 class="text-3xl md:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">
+                AI Image Editor
+            </h1>
+            <p class="text-gray-400 mt-2">Unggah gambar dan berikan perintah untuk mengeditnya.</p>
+        </header>
+
+        <!-- Area Upload -->
+        <div id="upload-section" class="flex flex-col items-center">
+            <label for="image-upload" class="custom-file-upload bg-blue-700 hover:bg-blue-800 text-white font-medium">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                Pilih Gambar untuk Diunggah
+            </label>
+            <input id="image-upload" type="file" accept="image/*">
+            <p class="text-gray-500 text-sm mt-3">Mendukung format PNG, JPG, WEBP, dll.</p>
+            <p class="text-yellow-400 text-xs mt-3 italic">Tips: Setelah selesai, klik kanan pada gambar hasil edit untuk 'Simpan Gambar Sebagai...' (Save As).</p>
+        </div>
+
+        <!-- Pesan Error -->
+        <div id="error-message" class="text-center text-red-400 p-3 bg-red-900 bg-opacity-50 rounded-lg my-4 hidden"></div>
+
+        <!-- Area Editor (Tampil setelah upload) -->
+        <div id="editor-section" class="hidden mt-6">
+            
+            <!-- Tombol Reset "Kembali ke Awal" -->
+            <div class="flex justify-end mb-4">
+                <button id="reset-btn" class="text-sm text-blue-400 hover:text-blue-300 transition duration-300">
+                    &larr; Kembali ke Awal
+                </button>
+            </div>
+            
+            <!-- Input Perintah -->
+            <div class="mb-6">
+                <label for="prompt-input" class="block text-sm font-medium text-gray-300 mb-2">Tulis Perintah Edit</label>
+                
+                <!-- Opsi Format Tambahan -->
+                <div class="flex items-center gap-4 mb-3">
+                    <span class="text-sm font-medium text-gray-400">Format Hasil:</span>
+                    <div class="flex items-center">
+                        <input id="format-auto" name="format-option" type="radio" value="auto" class="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 focus:ring-blue-500" checked>
+                        <label for="format-auto" class="ms-2 text-sm font-medium text-gray-300">Otomatis</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input id="format-vertical" name="format-option" type="radio" value="vertical" class="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 focus:ring-blue-500">
+                        <label for="format-vertical" class="ms-2 text-sm font-medium text-gray-300">Vertikal</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input id="format-landscape" name="format-option" type="radio" value="landscape" class="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 focus:ring-blue-500">
+                        <label for="format-landscape" class="ms-2 text-sm font-medium text-gray-300">Landscape</label>
+                    </div>
+                </div>
+                
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="prompt-input" class="flex-grow bg-gray-700 border border-gray-600 text-white text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-3" placeholder="Contoh: 'hapus orang di latar belakang', 'buat jadi lukisan cat air'">
+                    <button id="generate-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition duration-300 ease-in-out flex items-center justify-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd" />
+                        </svg>
+                        Hasilkan
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loading Spinner -->
+            <div id="loading" class="hidden flex-col items-center justify-center my-8">
+                <div class="spinner"></div>
+                <p class="text-gray-400 mt-3">AI sedang bekerja... Ini mungkin perlu waktu sejenak.</p>
+            </div>
+
+            <!-- Tampilan Gambar -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Gambar Asli -->
+                <div id="original-image-container" class="hidden">
+                    <h3 class="text-lg font-semibold text-gray-400 mb-3 text-center">Gambar Asli</h3>
+                    <img id="original-image" src="" alt="Gambar Asli" class="w-full h-auto object-contain rounded-lg shadow-md bg-gray-700">
+                </div>
+                <!-- Gambar Hasil Edit -->
+                <div id="result-image-container" class="hidden">
+                    <h3 class="text-lg font-semibold text-gray-400 mb-3 text-center">Hasil Edit</h3>
+                    <img id="result-image" src="" alt="Gambar Hasil Edit" class="w-full h-auto object-contain rounded-lg shadow-md bg-gray-700">
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        // Variabel global untuk menyimpan data gambar
+        let originalImageBase64 = null;
+        let originalMimeType = null;
+        
+        // --- Kunci API ---
+        // Biarkan string kosong, API key akan di-handle secara otomatis.
+        const apiKey = "AIzaSyClOOW8uImB1whCT1mF_1K9u4VIkaR-QWs"; 
+
+        // --- Model API ---
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`;
+
+        // Mengambil elemen DOM
+        const appContainer = document.getElementById('app-container');
+        const uploadSection = document.getElementById('upload-section');
+        const editorSection = document.getElementById('editor-section');
+        const imageUpload = document.getElementById('image-upload');
+        const originalImage = document.getElementById('original-image');
+        const resultImage = document.getElementById('result-image');
+        const originalImageContainer = document.getElementById('original-image-container');
+        const resultImageContainer = document.getElementById('result-image-container');
+        const promptInput = document.getElementById('prompt-input');
+        const generateBtn = document.getElementById('generate-btn');
+        const resetBtn = document.getElementById('reset-btn'); // Ambil tombol reset
+        const loading = document.getElementById('loading');
+        const errorMessage = document.getElementById('error-message');
+
+        // Tampilkan aplikasi setelah JS dimuat
+        appContainer.removeAttribute('v-cloak');
+
+        /**
+         * Menampilkan pesan error
+         * @param {string} message - Pesan yang akan ditampilkan
+         */
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.remove('hidden');
+        }
+
+        /**
+         * Menyembunyikan pesan error
+         */
+        function hideError() {
+            errorMessage.textContent = '';
+            errorMessage.classList.add('hidden');
+        }
+
+        /**
+         * Mengatur status loading
+         * @param {boolean} isLoading - True jika sedang loading
+         */
+        function setLoading(isLoading) {
+            if (isLoading) {
+                loading.classList.remove('hidden');
+                generateBtn.disabled = true;
+                generateBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                loading.classList.add('hidden');
+                generateBtn.disabled = false;
+                generateBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        /**
+         * Fungsi fetch dengan exponential backoff untuk menangani rate limit
+         * @param {string} url - URL API
+         * @param {object} options - Opsi untuk fetch
+         * @param {number} maxRetries - Jumlah maksimum percobaan ulang
+         * @returns {Promise<object>} - Hasil JSON dari API
+         */
+        async function fetchWithBackoff(url, options, maxRetries = 5) {
+            let baseDelay = 1000; // 1 detik
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) {
+                        return await response.json();
+                    }
+                    if (response.status === 429 || response.status >= 500) {
+                        // Jika rate limit atau server error, coba lagi
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    } else {
+                        // Error klien lain, jangan coba lagi
+                        const errorData = await response.json();
+                        throw new Error(`API Error: ${errorData.error?.message || response.statusText}`);
+                    }
+                } catch (error) {
+                    if (i === maxRetries - 1) {
+                        // Percobaan terakhir gagal, lempar error
+                        throw error;
+                    }
+                    const delay = baseDelay * Math.pow(2, i) + Math.random() * 1000;
+                    // (Jangan log retry ke konsol, sesuai instruksi)
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+            throw new Error('Gagal memanggil API setelah beberapa kali percobaan.');
+        }
+
+        /**
+         * Menangani upload gambar
+         * @param {Event} event - Event dari input file
+         */
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) {
+                return;
+            }
+
+            // Memvalidasi tipe file
+            if (!file.type.startsWith('image/')) {
+                showError('File yang diunggah harus berupa gambar.');
+                return;
+            }
+            
+            originalMimeType = file.type;
+            const reader = new FileReader();
+
+            reader.onload = (e) => {
+                const imageDataUrl = e.target.result;
+                originalImage.src = imageDataUrl;
+                
+                // Ekstrak data base64 murni (tanpa prefix)
+                originalImageBase64 = imageDataUrl.split(',')[1];
+                
+                // Tampilkan area editor
+                originalImageContainer.classList.remove('hidden');
+                editorSection.classList.remove('hidden');
+                uploadSection.classList.add('hidden'); // Sembunyikan area upload
+                
+                // Reset tampilan hasil
+                resultImageContainer.classList.add('hidden');
+                resultImage.src = '';
+                promptInput.value = ''; // Bersihkan prompt sebelumnya
+                hideError();
+            };
+
+            reader.onerror = () => {
+                showError('Gagal membaca file gambar.');
+            };
+
+            reader.readAsDataURL(file);
+        }
+
+        /**
+         * Menangani klik tombol "Hasilkan"
+         */
+        async function handleGenerateClick() {
+            const basePrompt = promptInput.value.trim();
+            const formatOption = document.querySelector('input[name="format-option"]:checked').value;
+
+            if (!originalImageBase64) {
+                showError('Silakan unggah gambar terlebih dahulu.');
+                return;
+            }
+
+            if (!basePrompt) {
+                showError('Silakan masukkan perintah edit.');
+                return;
+            }
+            
+            let finalPrompt = basePrompt;
+            if (formatOption === 'vertical') {
+                finalPrompt += " - hasilkan dalam format vertikal";
+            } else if (formatOption === 'landscape') {
+                finalPrompt += " - hasilkan dalam format landscape";
+            }
+            // Jika 'auto', tidak perlu ditambah apa-apa
+
+            hideError();
+            setLoading(true);
+            resultImageContainer.classList.add('hidden'); // Sembunyikan hasil lama
+
+            // Konstruksi payload untuk API
+            const payload = {
+                contents: [{
+                    parts: [
+                        { "text": finalPrompt }, // Perintah teks yang sudah dimodifikasi
+                        {
+                            "inlineData": { // Gambar
+                                "mimeType": originalMimeType,
+                                "data": originalImageBase64
+                            }
+                        }
+                    ]
+                }],
+                generationConfig: {
+                    // Kita hanya ingin gambar sebagai balasan
+                    "responseModalities": ["IMAGE"] 
+                }
+            };
+
+            try {
+                // Panggil API
+                const result = await fetchWithBackoff(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                // Ekstrak data gambar base64 dari respons
+                const base64Data = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+
+                if (base64Data) {
+                    // Tampilkan gambar hasil edit
+                    resultImage.src = `data:image/png;base64,${base64Data}`;
+                    resultImageContainer.classList.remove('hidden');
+                } else {
+                    // Tangani jika tidak ada data gambar di respons
+                    let errorMessageText = "Gagal menghasilkan gambar.";
+                    if (result?.promptFeedback?.blockReason) {
+                        errorMessageText += ` Alasan: ${result.promptFeedback.blockReason}`;
+                    }
+                    showError(errorMessageText);
+                }
+
+            } catch (error) {
+                console.error('Error generating image:', error);
+                showError(`Terjadi error: ${error.message}. Coba lagi.`);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        /**
+         * Mengatur ulang aplikasi ke status awal
+         */
+        function resetApp() {
+            // Sembunyikan editor, tampilkan upload
+            editorSection.classList.add('hidden');
+            uploadSection.classList.remove('hidden');
+
+            // Sembunyikan container gambar
+            originalImageContainer.classList.add('hidden');
+            resultImageContainer.classList.add('hidden');
+
+            // Reset variabel global
+            originalImageBase64 = null;
+            originalMimeType = null;
+
+            // Bersihkan sumber gambar dan input
+            originalImage.src = '';
+            resultImage.src = '';
+            promptInput.value = '';
+
+            // Sembunyikan error
+            hideError();
+            
+            // Reset radio button ke "Otomatis"
+            document.getElementById('format-auto').checked = true;
+
+            // Reset nilai input file (penting agar bisa upload file yang sama lagi)
+            imageUpload.value = null;
+        }
+
+        // Tambahkan event listener
+        document.addEventListener('DOMContentLoaded', () => {
+            imageUpload.addEventListener('change', handleImageUpload);
+            generateBtn.addEventListener('click', handleGenerateClick);
+            resetBtn.addEventListener('click', resetApp); // Tambahkan listener untuk tombol reset
+        });
+
+    </script>
+</body>
+</html>
